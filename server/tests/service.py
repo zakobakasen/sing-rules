@@ -127,7 +127,13 @@ class Service(unittest.TestCase):
                 if enabled:self.assertEqual(response["field"],"client_id")
             for patch in [dict(aud="other"),dict(omit=["aud"])]:
                 self.assertEqual(self.api("me",auth="Bearer "+self.idp.jwt(**patch),status=401)["field"],"aud")
-            self.api("me",auth="Bearer "+self.idp.jwt(aud=["other","resource"]))
+            self.api("me",auth="Bearer "+self.idp.jwt(aud="resource"))
+            for aud in [["resource"], ["other","resource"], "Resource", "resource "]:
+                with self.subTest(aud=aud,verify_client_id=enabled):
+                    error=self.api("me",auth="Bearer "+self.idp.jwt(aud=aud),status=401)
+                    self.assertEqual(error["field"],"aud")
+                    self.assertEqual(json.loads(error["actual"]),aud)
+                    self.assertEqual(error["expected"],'"resource"')
 
     def test_auth(self):
         self.api("me",status=401)

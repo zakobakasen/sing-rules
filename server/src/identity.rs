@@ -58,17 +58,11 @@ fn claims(c: &Value, s: &Settings) -> Result<String> {
     if s.verify_client_id && c["client_id"].as_str() != Some(s.client.as_str()) {
         return Err(invalid("client_id", observed(c.get("client_id")), &s.client).into());
     }
-    let aud = &c["aud"];
-    if !(aud.as_str() == Some(s.audience.as_str())
-        || aud.as_array().is_some_and(|a| {
-            a.iter().all(Value::is_string)
-                && a.iter().any(|v| v.as_str() == Some(s.audience.as_str()))
-        }))
-    {
+    if c["aud"].as_str() != Some(s.audience.as_str()) {
         return Err(invalid(
             "aud",
             observed(c.get("aud")),
-            format!("{} 或包含该值的字符串数组", s.audience),
+            Value::String(s.audience.clone()).to_string(),
         )
         .into());
     }

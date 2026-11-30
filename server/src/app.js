@@ -107,7 +107,7 @@ click("idp",async()=>{
   const challenge=base64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
   sessionStorage.setItem("pending",JSON.stringify({state,verifier,epoch:p.epoch,issuer:p.issuer,returnTo:location.pathname}));
   const url=new URL(p.endpoint);
-  const params={response_type:"code",client_id:p.client_id??p.client,redirect_uri:p.redirect,resource:p.audience,
+  const params={response_type:"code",client_id:p.client_id??p.client,redirect_uri:p.redirect,
     state,code_challenge:challenge,code_challenge_method:"S256"};
   if(p.scope) params.scope=p.scope;
   if(p.fragment) params.response_mode="fragment";

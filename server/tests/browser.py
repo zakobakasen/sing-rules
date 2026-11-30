@@ -22,11 +22,13 @@ def federated_login(browser, origin):
     page.route(origin+"/api/provider", lambda r: r.fulfill(json=provider))
     def authorize(route):
         q = parse_qs(urlsplit(route.request.url).query)
+        assert "resource" not in parse_qs(urlsplit(route.request.url).query, keep_blank_values=True)
         assert q["response_mode"] == ["fragment"]
         flow["challenge"] = q["code_challenge"][0]
         route.fulfill(status=302, headers={"Location":origin+"/#"+urlencode(dict(code="one-use-code",state=q["state"][0]))})
     def exchange(route):
-        fields = parse_qs(route.request.post_data)
+        fields = parse_qs(route.request.post_data, keep_blank_values=True)
+        assert "resource" not in fields
         grant = fields["grant_type"][0]
         grants.append(grant)
         headers = {"Access-Control-Allow-Origin": origin}

@@ -113,6 +113,20 @@ class Service(unittest.TestCase):
         except urllib.error.HTTPError as e:
             with e:
                 reason=e.read().decode(); self.assertEqual(e.code,status,reason);return json.loads(reason)
+    def test_save_client_check_from_form(self):
+        def save(value):
+            self.api("settings",{**self.settings,"verify_client_id":value},self.local)
+        def current():
+            return self.api("admin",auth=self.local)["settings"]["verify_client_id"]
+        for value, expected in [("true",True),("false",False),(True,True),(False,False)]:
+            save(value)
+            self.assertIs(current(), expected)
+        save("true")
+        self.api("settings",self.settings,self.local)
+        self.assertIs(current(),True)
+        self.api("settings",{**self.settings,"verify_client_id":"invalid"},self.local,400)
+        self.assertIs(current(),True)
+
     def test_optional_client_binding(self):
         self.stop()
         with sqlite3.connect(self.db) as db:

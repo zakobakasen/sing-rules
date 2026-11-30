@@ -194,7 +194,9 @@ async function loadSettings(){
   $("pwstate").textContent=r.has_password?"管理员密码已启用":"管理员密码已删除";
 }
 submit("settings",async()=>{
-  const v=fields($("settings"));v.verify_client_id=v.verify_client_id==="true";v.imports=v.imports.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const v=fields($("settings"));
+  if ("verify_client_id" in v) v.verify_client_id=v.verify_client_id==="true";
+  v.imports=v.imports.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   await api("settings",v);await loadSettings();notice("设置已保存");
 });
 async function saveRole(sub, role) {

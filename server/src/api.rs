@@ -348,7 +348,9 @@ pub fn request(app: Arc<App>, op: String, v: Value, credential: String) -> Resul
                 identity::endpoint(i)?;
             }
             let verify_client_id = match v.get("verify_client_id") {
-                Some(value) => value.as_bool().context("verify_client_id must be boolean")?,
+                Some(Value::Bool(flag)) => *flag,
+                Some(Value::String(text)) => text.parse::<bool>().context("verify_client_id 必须为 true 或 false")?,
+                Some(_) => bail!("verify_client_id 必须为 true 或 false"),
                 None => s.verify_client_id,
             };
             let bind = store::listener(string(&v, "listen")?)?;

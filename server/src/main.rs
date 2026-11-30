@@ -140,7 +140,7 @@ async fn main() -> Result<()> {
     let listen = store::startup_listener(&db)?;
     let app=Router::new()
         .route("/",get(||async{([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer"),(header::CONTENT_SECURITY_POLICY,"default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")],Html(include_str!("index.html")))}))
-        .route("/app.js",get(||async{([(header::CONTENT_TYPE,"application/javascript")],include_str!("app.js"))}))
+        .route("/app.js",get(||async{([(header::CONTENT_TYPE,"application/javascript"),(header::CACHE_CONTROL,"no-store")],include_str!("app.js"))}))
         .route("/style.css",get(||async{([(header::CONTENT_TYPE,"text/css")],include_str!("style.css"))}))
         .route("/api/{op}",post(api))
         .route("/s/{key}",get(|State(a):State<Shared>,Path(k):Path<String>|public_file(a,k,false)))

@@ -137,9 +137,7 @@ async fn main() -> Result<()> {
         } => return store::init(&db, &listen, password),
         Command::Serve { db } => db,
     };
-    let listen: String =
-        store::connection(&db)?
-            .query_row("select listen from settings where id=1", [], |r| r.get(0))?;
+    let listen = store::startup_listener(&db)?;
     let app=Router::new()
         .route("/",get(||async{([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer"),(header::CONTENT_SECURITY_POLICY,"default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")],Html(include_str!("index.html")))}))
         .route("/app.js",get(||async{([(header::CONTENT_TYPE,"application/javascript")],include_str!("app.js"))}))

@@ -4,6 +4,7 @@ CREATE TABLE settings (
  listen TEXT NOT NULL, password TEXT,
  public_url TEXT NOT NULL DEFAULT '', issuer TEXT NOT NULL DEFAULT '',
  client_id TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '',
+ verify_client_id INTEGER NOT NULL DEFAULT 0 CHECK(verify_client_id IN (0,1)),
  imports TEXT NOT NULL DEFAULT '[]', auth_epoch INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE roles (

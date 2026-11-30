@@ -347,8 +347,12 @@ pub fn request(app: Arc<App>, op: String, v: Value, credential: String) -> Resul
             for i in &imports {
                 identity::endpoint(i)?;
             }
+            let verify_client_id = match v.get("verify_client_id") {
+                Some(value) => value.as_bool().context("verify_client_id must be boolean")?,
+                None => s.verify_client_id,
+            };
             let bind = store::listener(string(&v, "listen")?)?;
-            tx.execute("update settings set listen=?,public_url=?,issuer=?,client_id=?,audience=?,scope=?,imports=?,auth_epoch=auth_epoch+1",params![bind,public,issuer,client,aud,string(&v,"scope")?,json!(imports).to_string()])?;
+            tx.execute("update settings set listen=?,public_url=?,issuer=?,client_id=?,audience=?,scope=?,imports=?,verify_client_id=?,auth_epoch=auth_epoch+1",params![bind,public,issuer,client,aud,string(&v,"scope")?,json!(imports).to_string(),verify_client_id])?;
             Value::Null
         }
         "role" => {

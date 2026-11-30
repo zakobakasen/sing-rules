@@ -69,10 +69,11 @@ class Idp:
         ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.load_cert_chain(directory/"cert.pem",directory/"key.pem")
         self.server.socket=ctx.wrap_socket(self.server.socket,server_side=True)
         threading.Thread(target=self.server.serve_forever,daemon=True).start()
-    def jwt(self,typ="at+jwt",**claims):
+    def jwt(self,typ="at+jwt",omit=(),**claims):
         now=int(time.time())
         payload=dict(iss=self.url,sub="new-user",aud="resource",client_id="client",iat=now,exp=now+300,jti="test")
         payload.update(claims)
+        for field in omit: payload.pop(field,None)
         body=".".join(b64(json.dumps(x).encode()) for x in [dict(typ=typ,alg="RS256",kid="key"),payload])
         return body+"."+b64(self.key.sign(body.encode(),padding.PKCS1v15(),hashes.SHA256()))
     def close(self):
@@ -112,6 +113,22 @@ class Service(unittest.TestCase):
         except urllib.error.HTTPError as e:
             with e:
                 reason=e.read().decode(); self.assertEqual(e.code,status,reason);return json.loads(reason)
+    def test_optional_client_binding(self):
+        self.stop()
+        with sqlite3.connect(self.db) as db:
+            db.execute("alter table settings drop column verify_client_id")
+        self.start()
+        for enabled in [False, True, False]:
+            if enabled or self.api("admin",auth=self.local)["settings"]["verify_client_id"]:
+                self.api("settings",{**self.settings,"verify_client_id":enabled},self.local)
+            self.assertEqual(self.api("admin",auth=self.local)["settings"]["verify_client_id"],enabled)
+            for patch in [dict(client_id="other"),dict(omit=["client_id"])]:
+                response=self.api("me",auth="Bearer "+self.idp.jwt(**patch),status=401 if enabled else 200)
+                if enabled:self.assertEqual(response["field"],"client_id")
+            for patch in [dict(aud="other"),dict(omit=["aud"])]:
+                self.assertEqual(self.api("me",auth="Bearer "+self.idp.jwt(**patch),status=401)["field"],"aud")
+            self.api("me",auth="Bearer "+self.idp.jwt(aud=["other","resource"]))
+
     def test_auth(self):
         self.api("me",status=401)
         meta=self.api("provider")
@@ -122,7 +139,7 @@ class Service(unittest.TestCase):
         me=self.api("me",auth=guest)
         self.assertEqual((me["role"],me["sub"]),("guest","new-user"))
         self.api("list",auth=guest,status=403)
-        for patch in [dict(aud="wrong"),dict(client_id="wrong"),dict(iss="wrong"),dict(typ="JWT"),dict(exp=0),dict(nbf=int(time.time())+1000)]:
+        for patch in [dict(aud="wrong"),dict(iss="wrong"),dict(typ="JWT"),dict(exp=0),dict(nbf=int(time.time())+1000)]:
             error=self.api("me",auth="Bearer "+self.idp.jwt(**patch),status=401)
             field=next(iter(patch))
             self.assertEqual(error["field"],field)

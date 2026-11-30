@@ -10,6 +10,10 @@ class Storage(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.db.executescript(SCHEMA.read_text())
 
+    def test_client_check_defaults_off(self):
+        self.db.execute("insert into settings(id,listen) values(1,'8080')")
+        self.assertEqual(self.db.execute("select verify_client_id from settings").fetchone(), (0,))
+
     def test_link_unassigned_then_retarget(self):
         db = self.db
         token = "a"*43

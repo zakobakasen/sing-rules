@@ -52,10 +52,11 @@ fn observed(value: Option<&Value>) -> String {
 
 fn claims(c: &Value, s: &Settings) -> Result<String> {
     let current = now();
-    for (field, expected) in [("iss", &s.issuer), ("client_id", &s.client)] {
-        if c[field].as_str() != Some(expected.as_str()) {
-            return Err(invalid(field, observed(c.get(field)), expected).into());
-        }
+    if c["iss"].as_str() != Some(s.issuer.as_str()) {
+        return Err(invalid("iss", observed(c.get("iss")), &s.issuer).into());
+    }
+    if s.verify_client_id && c["client_id"].as_str() != Some(s.client.as_str()) {
+        return Err(invalid("client_id", observed(c.get("client_id")), &s.client).into());
     }
     let aud = &c["aud"];
     if !(aud.as_str() == Some(s.audience.as_str())

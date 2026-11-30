@@ -140,7 +140,7 @@ async function home() {
   me=await api("me");
   const nav=$("nav"); nav.replaceChildren(button("我的身份",()=>section("profile")));
   if(me.role!=="guest") nav.append(button("配置文件",async()=>{await refresh();section("configs");}),button("发布链接",async()=>{await refresh();section("links");}));
-  if(me.role==="admin")nav.append(button("服务设置",async()=>{await loadSettings();section("admin");}));
+  if(me.role==="admin")nav.append(button("用户与权限",async()=>{await loadAccess();section("access");}),button("服务设置",async()=>{await loadSettings();section("admin");}));
   nav.append(button("退出",logout));
   const identity=$("identity"); identity.replaceChildren();
   const roles={admin:"管理员",user:"用户",guest:"访客"};
@@ -191,14 +191,44 @@ submit("newlink",async()=>{await api("link-new",fields($("newlink")));$("newlink
 async function loadSettings(){
   const r=await api("admin"); settings=r.settings;
   for(const [k,v] of Object.entries({...settings,listen:r.listen}))$("settings").elements[k].value=Array.isArray(v)?v.join("\n"):v;
-  $("roles").replaceChildren(...r.roles.map(r=>node("p",r.issuer+" · "+r.sub+" · "+r.role)));
   $("pwstate").textContent=r.has_password?"管理员密码已启用":"管理员密码已删除";
 }
 submit("settings",async()=>{
-  const v=fields($("settings"));v.imports=v.imports.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const v=fields($("settings"));v.verify_client_id=v.verify_client_id==="true";v.imports=v.imports.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   await api("settings",v);await loadSettings();notice("设置已保存");
 });
-submit("role",async()=>{await api("role",{issuer:settings.issuer,...fields($("role"))});await loadSettings();notice("权限已更新");});
+async function saveRole(sub, role) {
+  await api("role", {issuer:settings.issuer, sub, role});
+  if (me.issuer===settings.issuer && me.sub===sub && role!=="admin") await home();
+  else await loadAccess();
+  notice("权限已更新");
+}
+async function loadAccess() {
+  const result=await api("admin");
+  settings=result.settings;
+  $("accessissuer").textContent=settings.issuer ? "当前 IdP · "+settings.issuer : "请先在服务设置中配置 IdP";
+  $("role").hidden=!settings.issuer;
+  const list=$("roles");
+  list.replaceChildren();
+  const roles=result.roles.filter(entry=>entry.issuer===settings.issuer);
+  if (settings.issuer && !roles.length) list.append(node("p","尚未授权任何身份"));
+  for (const entry of roles) {
+    const row=node("form");
+    const label=node("label","角色");
+    const select=node("select");
+    select.append(new Option("用户","user"),new Option("管理员","admin"),new Option("访客（撤销授权）","guest"));
+    select.value=entry.role;
+    label.append(select);
+    row.append(node("code",entry.sub),label,node("button","保存角色"));
+    row.onsubmit=run(()=>saveRole(entry.sub,select.value));
+    list.append(row);
+  }
+}
+submit("role",async()=>{
+  const form=$("role");
+  await saveRole(form.elements.sub.value,form.elements.role.value);
+  form.reset();
+});
 async function password(value) {
   await api("password",{password:value});$("password").reset();
   if(sessionStorage.getItem("auth")?.startsWith("Local ")){sessionStorage.removeItem("auth");location.replace("/");}

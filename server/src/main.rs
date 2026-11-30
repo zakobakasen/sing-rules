@@ -152,6 +152,7 @@ async fn main() -> Result<()> {
     let listen = store::startup_listener(&db)?;
     let app=Router::new()
         .route("/", get(|| async { web_page(false) }))
+        .route("/admin/settings", get(|| async { web_page(false) }))
         .route("/admin/users", get(|| async { web_page(true) }))
         .route("/app.js",get(||async{([(header::CONTENT_TYPE,"application/javascript"),(header::CACHE_CONTROL,"no-store")],include_str!("app.js"))}))
         .route("/style.css",get(||async{([(header::CONTENT_TYPE,"text/css")],include_str!("style.css"))}))

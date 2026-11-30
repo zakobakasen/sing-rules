@@ -1,5 +1,7 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>sing-rules</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
-<body><header><b>sing-rules</b><nav id="nav"></nav></header><main>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>sing-rules</title><link rel="stylesheet" href="/style.css"><script src="/app.js?v=admin-navigation" defer></script></head>
+<body><header><b>sing-rules</b><nav aria-label="主导航">
+<a href="/">用户面板</a><a href="/admin/settings">服务设置</a><a href="/admin/users">权限管理</a>
+<span id="nav"></span></nav></header><main>
 <div id="message" role="status" aria-live="polite"></div>
 <section id="login"><h1>登录</h1><button id="idp">使用身份提供商登录</button><form id="local"><label>管理员密码<input name="password" type="password" autocomplete="current-password" required></label><button>密码登录</button></form></section>
 <section id="profile" hidden><h1>用户面板</h1>
@@ -8,6 +10,7 @@
 <div id="workactions" hidden><button id="myconfigs">管理我的配置</button> <button id="mylinks">管理我的链接</button></div>
 </section>
 <!-- admin-page -->
+<section id="denied" hidden><h1 id="deniedtitle"></h1><p>此页面需要管理员权限。</p><a href="/">返回用户面板</a></section>
 <section id="configs" hidden><h1>配置文件</h1><form id="newconfig"><label>备注<input name="note" required></label><button>新建空配置</button></form><div id="configlist"></div>
 <article id="editor" hidden><h2 id="editing"></h2><form id="sources"><label>配置备注<input name="note" required></label><label>规则源文件（.sr）<input type="file" name="sr" accept=".sr,.txt"></label><label>基础配置（JSON）<input type="file" name="base" accept=".json,application/json"></label><details><summary>查看或编辑已保存的内容</summary><label>.sr<textarea name="srText" spellcheck="false"></textarea></label><label>JSON<textarea name="baseText" spellcheck="false"></textarea></label></details><button>保存</button></form><button id="compile">编译已保存的文件</button></article></section>
 <section id="links" hidden><h1>发布链接</h1><form id="newlink"><label>备注<input name="note" required></label><label>链接标识（留空随机生成）<input name="token" minlength="43" maxlength="43" pattern="[A-Za-z0-9._~\-]{43}"></label><button>新建链接</button></form><div id="linklist"></div></section>

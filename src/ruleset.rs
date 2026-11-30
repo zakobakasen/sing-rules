@@ -39,7 +39,8 @@ fn web_agent(url: &str, hosted: bool) -> Result<ureq::Agent> {
         .or_else(ureq::Proxy::try_from_env);
 
     Ok(ureq::Agent::config_builder()
-        .max_redirects(if hosted { 0 } else { 10 })
+        .https_only(hosted)
+        .max_redirects(10)
         .proxy(proxy)
         .timeout_global(Some(Duration::from_secs(60)))
         .tls_config(
@@ -113,6 +114,7 @@ pub fn load(
         .get(url)
         .call()
         .with_context(|| format!("fetching {url}"))?;
+    ensure!(response.status().is_success(), "fetching {url}: HTTP {}", response.status());
     let bytes = response
         .body_mut()
         .with_config()

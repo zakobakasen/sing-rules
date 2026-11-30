@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import http.server
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -43,7 +44,7 @@ class Idp:
                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
                 .not_valid_before(now-timedelta(days=1)).not_valid_after(now+timedelta(days=1))
                 .add_extension(x509.BasicConstraints(ca=is_ca,path_length=None),critical=True)
-                .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]),critical=False)
+                .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"),x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),critical=False)
                 .sign(ca,hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
         self.ca=directory/"ca.pem"
         self.ca.write_bytes(cert("Test CA","Test CA",ca,True))
@@ -58,6 +59,15 @@ class Idp:
             def do_GET(self):
                 if self.path=="/.well-known/oauth-authorization-server":
                     self.reply(dict(issuer=idp.url,jwks_uri=idp.url+"/keys",authorization_endpoint=idp.url+"/auth",token_endpoint=idp.url+"/token"))
+                elif self.path in ("/rules/start","/rules/next","/rules/loop","/rules/http"):
+                    targets={"/rules/start":"next","/rules/next":idp.url.replace("localhost","127.0.0.1")+"/rules/data",
+                             "/rules/loop":"loop","/rules/http":"http://127.0.0.1/rules/data"}
+                    self.send_response(302)
+                    self.send_header("Location",targets[self.path])
+                    self.send_header("Content-Length","0")
+                    self.end_headers()
+                elif self.path=="/rules/data":
+                    self.reply({"version":2,"rules":[{"domain":["ads.example"]}]})
                 elif self.path=="/keys":
                     idp.key_reads+=1
                     n=idp.key.public_key().public_numbers().n
@@ -213,6 +223,20 @@ class Service(unittest.TestCase):
                     break
             else:self.fail("Unix listener unavailable")
             self.stop()
+
+    def test_https_ruleset_redirects(self):
+        starts=[self.idp.url+"/rules/"+suffix for suffix in ("start","loop","http")]
+        self.api("settings",{**self.settings,"imports":starts},self.local)
+        key=self.api("config-new",dict(note="redirects"),self.local)
+        for url,status in zip(starts+[self.idp.url+"/rules/data"],[200,400,400,400]):
+            with self.subTest(url=url):
+                sr=f'ruleset remote = url("{url}")\noutbounds {{\nDirect\n}}\nroute {{\nRuleSet, remote, Reject\n*, Direct\n}}'
+                self.api("config-save",dict(id=key,sr=sr,base='{"outbounds":[{"type":"direct","tag":"Direct"}]}'),self.local)
+                result=self.api("compile",dict(id=key),self.local,status)
+                if status!=200:
+                    self.assertNotIn("invalid ruleset JSON",result["error"])
+                else:
+                    self.assertTrue(self.api("list",auth=self.local)["configs"][0]["compiled"])
 
     def test_publication(self):
         create=lambda note:self.api("config-new",dict(note=note),self.local)

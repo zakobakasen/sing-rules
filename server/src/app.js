@@ -135,19 +135,33 @@ async function logout() {
   try {if (sessionStorage.getItem("auth")?.startsWith("Local ")) await api("logout");}
   finally {forgetLogin(); location.replace("/");}
 }
+async function openWorkspace(id) {
+  await refresh();
+  section(id);
+}
+click("myconfigs",()=>openWorkspace("configs"));
+click("mylinks",()=>openWorkspace("links"));
+click("setupidp",async()=>{await loadSettings();section("admin");});
 async function home() {
   if(!federated() && !sessionStorage.getItem("auth")){section("login");return;}
   me=await api("me");
-  const nav=$("nav"); nav.replaceChildren(button("我的身份",()=>section("profile")));
-  if(me.role!=="guest") nav.append(button("配置文件",async()=>{await refresh();section("configs");}),button("发布链接",async()=>{await refresh();section("links");}));
-  if(me.role==="admin")nav.append(button("用户与权限",async()=>{await loadAccess();section("access");}),button("服务设置",async()=>{await loadSettings();section("admin");}));
+  const nav=$("nav"); nav.replaceChildren(button("用户面板",home));
+  if(me.role!=="guest") nav.append(button("配置文件",()=>openWorkspace("configs")),button("发布链接",()=>openWorkspace("links")));
+  if(me.role==="admin")nav.append(button("用户与权限",async()=>{await home();$("access").scrollIntoView();}),button("服务设置",async()=>{await loadSettings();section("admin");}));
   nav.append(button("退出",logout));
   const identity=$("identity"); identity.replaceChildren();
   const roles={admin:"管理员",user:"用户",guest:"访客"};
   for(const [label,val] of [["权限",roles[me.role]],["Issuer",me.issuer||"本地密码登录"],["Subject（sub）",me.sub??"本地管理员没有 IdP sub"]]){
     identity.append(node("dt",label),node("dd",val));
   }
+  $("guesthelp").hidden=me.role!=="guest";
+  $("workactions").hidden=me.role==="guest";
+  $("access").hidden=true;
   section("profile");
+  if(me.role==="admin"){
+    await loadAccess();
+    $("access").hidden=false;
+  }
 }
 async function editConfig(c) {
   const source=await api("config-read",{id:c.id}); draft=source;
@@ -209,6 +223,7 @@ async function loadAccess() {
   const result=await api("admin");
   settings=result.settings;
   $("accessissuer").textContent=settings.issuer ? "当前 IdP · "+settings.issuer : "请先在服务设置中配置 IdP";
+  $("setupidp").hidden=Boolean(settings.issuer);
   $("role").hidden=!settings.issuer;
   const list=$("roles");
   list.replaceChildren();

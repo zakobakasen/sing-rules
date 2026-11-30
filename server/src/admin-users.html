@@ -1,0 +1,14 @@
+<section id="access" hidden>
+  <h1>权限管理</h1>
+  <p id="accessissuer"></p>
+  <button id="setupidp" hidden>配置身份提供商</button>
+  <form id="role" hidden>
+    <h2>按 sub 授权</h2>
+    <label>用户 sub<input name="sub" required></label>
+    <label>角色<select name="role"><option value="user">用户</option><option value="admin">管理员</option></select></label>
+    <button>保存授权</button>
+  </form>
+  <h2>已授权用户</h2>
+  <div id="roles"></div>
+</section>
+<section id="denied" hidden><h1>权限管理</h1><p>此页面需要管理员权限。</p><a href="/">返回用户面板</a></section>

@@ -127,6 +127,18 @@ async fn public_file(app: Shared, key: String, srs: bool) -> Response {
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
+fn web_page(users: bool) -> impl IntoResponse {
+    let page = include_str!("index.html").replace(
+        "<!-- admin-page -->",
+        if users { include_str!("admin-users.html") } else { "" },
+    );
+    ([
+        (header::CACHE_CONTROL, "no-store"),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::CONTENT_SECURITY_POLICY, "default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+    ], Html(page))
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let db = match Cli::parse().cmd {
@@ -139,7 +151,8 @@ async fn main() -> Result<()> {
     };
     let listen = store::startup_listener(&db)?;
     let app=Router::new()
-        .route("/",get(||async{([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer"),(header::CONTENT_SECURITY_POLICY,"default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")],Html(include_str!("index.html")))}))
+        .route("/", get(|| async { web_page(false) }))
+        .route("/admin/users", get(|| async { web_page(true) }))
         .route("/app.js",get(||async{([(header::CONTENT_TYPE,"application/javascript"),(header::CACHE_CONTROL,"no-store")],include_str!("app.js"))}))
         .route("/style.css",get(||async{([(header::CONTENT_TYPE,"text/css")],include_str!("style.css"))}))
         .route("/api/{op}",post(api))

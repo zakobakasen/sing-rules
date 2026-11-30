@@ -1,5 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const accessPath = "/admin/users";
 const fields = form => Object.fromEntries(new FormData(form));
 let me, catalog, settings, editing, draft;
 function node(tag, text) {
@@ -23,6 +24,7 @@ const submit = (id, fn) => $(id).addEventListener("submit", run(fn));
 const click = (id, fn) => $(id).addEventListener("click", run(fn));
 function button(text, fn) { const b = node("button",text); b.type="button"; b.onclick=run(fn); return b; }
 function section(id) {
+  if (location.pathname === accessPath && !["access","denied","login"].includes(id)) history.replaceState(null,"","/");
   for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== id;
 }
 function federated() {
@@ -101,7 +103,7 @@ click("idp",async()=>{
   const verifier=base64(crypto.getRandomValues(new Uint8Array(32)));
   const state=base64(crypto.getRandomValues(new Uint8Array(32)));
   const challenge=base64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
-  sessionStorage.setItem("pending",JSON.stringify({state,verifier,epoch:p.epoch,issuer:p.issuer}));
+  sessionStorage.setItem("pending",JSON.stringify({state,verifier,epoch:p.epoch,issuer:p.issuer,returnTo:location.pathname}));
   const url=new URL(p.endpoint);
   const params={response_type:"code",client_id:p.client_id??p.client,redirect_uri:p.redirect,resource:p.audience,
     state,code_challenge:challenge,code_challenge_method:"S256"};
@@ -126,6 +128,7 @@ async function callback() {
     code_verifier:pending.verifier,redirect_uri:p.redirect});
   sessionStorage.removeItem("auth");
   sessionStorage.setItem("oauth",JSON.stringify(session));
+  if(pending.returnTo===accessPath) location.replace(accessPath);
 }
 submit("local",async()=>{
   const r=await api("login",fields($("local")));
@@ -141,13 +144,17 @@ async function openWorkspace(id) {
 }
 click("myconfigs",()=>openWorkspace("configs"));
 click("mylinks",()=>openWorkspace("links"));
-click("setupidp",async()=>{await loadSettings();section("admin");});
+if ($("setupidp")) click("setupidp",async()=>{await loadSettings();section("admin");});
 async function home() {
   if(!federated() && !sessionStorage.getItem("auth")){section("login");return;}
   me=await api("me");
-  const nav=$("nav"); nav.replaceChildren(button("用户面板",home));
+  const nav=$("nav"); nav.replaceChildren(button("用户面板",()=>location.assign("/")));
   if(me.role!=="guest") nav.append(button("配置文件",()=>openWorkspace("configs")),button("发布链接",()=>openWorkspace("links")));
-  if(me.role==="admin")nav.append(button("用户与权限",async()=>{await home();$("access").scrollIntoView();}),button("服务设置",async()=>{await loadSettings();section("admin");}));
+  if(me.role==="admin"){
+    const accessLink=node("a","权限管理");
+    accessLink.href=accessPath;
+    nav.append(accessLink,button("服务设置",async()=>{await loadSettings();section("admin");}));
+  }
   nav.append(button("退出",logout));
   const identity=$("identity"); identity.replaceChildren();
   const roles={admin:"管理员",user:"用户",guest:"访客"};
@@ -156,12 +163,11 @@ async function home() {
   }
   $("guesthelp").hidden=me.role!=="guest";
   $("workactions").hidden=me.role==="guest";
-  $("access").hidden=true;
-  section("profile");
-  if(me.role==="admin"){
-    await loadAccess();
-    $("access").hidden=false;
-  }
+  if(location.pathname!==accessPath){section("profile");return;}
+  document.title="权限管理 · sing-rules";
+  if(me.role!=="admin"){section("denied");return;}
+  section("access");
+  await loadAccess();
 }
 async function editConfig(c) {
   const source=await api("config-read",{id:c.id}); draft=source;
@@ -241,7 +247,7 @@ async function loadAccess() {
     list.append(row);
   }
 }
-submit("role",async()=>{
+if ($("role")) submit("role",async()=>{
   const form=$("role");
   await saveRole(form.elements.sub.value,form.elements.role.value);
   form.reset();

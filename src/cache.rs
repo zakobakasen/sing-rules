@@ -10,7 +10,7 @@ pub const MAX_DOWNLOAD_BYTES: u64 = 64 * 1024 * 1024;
 const LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub struct Cache {
-    pub allowed_urls: Option<Vec<String>>,
+    pub(crate) hosted: bool,
     directory: Option<PathBuf>,
     refresh: bool,
 }
@@ -18,17 +18,17 @@ pub struct Cache {
 impl Cache {
     pub fn new(directory: Option<PathBuf>, refresh: bool) -> Self {
         Self {
-            allowed_urls: None,
+            hosted: false,
             directory: directory.or_else(default_directory),
             refresh,
         }
     }
 
-    pub fn service(urls: Vec<String>) -> Self {
+    pub fn service() -> Self {
         Self {
             directory: None,
             refresh: false,
-            allowed_urls: Some(urls),
+            hosted: true,
         }
     }
 

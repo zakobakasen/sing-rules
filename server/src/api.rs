@@ -157,7 +157,6 @@ pub fn request(app: Arc<App>, op: String, v: Value, credential: String) -> Resul
             &sr.context("upload .sr first")?,
             &base.context("upload base JSON first")?,
             &s.public,
-            s.imports.clone(),
         )?;
         Some((p, rev))
     } else {
@@ -343,10 +342,6 @@ pub fn request(app: Arc<App>, op: String, v: Value, credential: String) -> Resul
                     "issuer, client ID and audience required"
                 );
             }
-            let imports: Vec<String> = serde_json::from_value(v["imports"].clone())?;
-            for i in &imports {
-                identity::endpoint(i)?;
-            }
             let verify_client_id = match v.get("verify_client_id") {
                 Some(Value::Bool(flag)) => *flag,
                 Some(Value::String(text)) => text.parse::<bool>().context("verify_client_id 必须为 true 或 false")?,
@@ -354,7 +349,7 @@ pub fn request(app: Arc<App>, op: String, v: Value, credential: String) -> Resul
                 None => s.verify_client_id,
             };
             let bind = store::listener(string(&v, "listen")?)?;
-            tx.execute("update settings set listen=?,public_url=?,issuer=?,client_id=?,audience=?,scope=?,imports=?,verify_client_id=?,auth_epoch=auth_epoch+1",params![bind,public,issuer,client,aud,string(&v,"scope")?,json!(imports).to_string(),verify_client_id])?;
+            tx.execute("update settings set listen=?,public_url=?,issuer=?,client_id=?,audience=?,scope=?,verify_client_id=?,auth_epoch=auth_epoch+1",params![bind,public,issuer,client,aud,string(&v,"scope")?,verify_client_id])?;
             Value::Null
         }
         "role" => {

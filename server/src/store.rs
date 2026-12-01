@@ -109,18 +109,21 @@ pub struct Settings {
     pub audience: String,
     pub verify_client_id: bool,
     pub scope: String,
-    pub imports: Vec<String>,
     pub epoch: i64,
 }
 impl Settings {
     pub fn read(c: &Connection) -> Result<Self> {
-        let (mut settings,imports): (Self,String) = c.query_row("select public_url,issuer,client_id,audience,scope,imports,auth_epoch,verify_client_id from settings where id=1",[],|r|
-            Ok((Self{public:r.get(0)?,issuer:r.get(1)?,client:r.get(2)?,audience:r.get(3)?,scope:r.get(4)?,epoch:r.get(6)?,verify_client_id:r.get(7)?,..Default::default()},r.get(5)?)))?;
-        settings.imports = serde_json::from_str(&imports)?;
-        Ok(settings)
+        Ok(c.query_row(
+            "select public_url,issuer,client_id,audience,scope,auth_epoch,verify_client_id from settings where id=1",
+            [],
+            |r| Ok(Self {
+                public: r.get(0)?, issuer: r.get(1)?, client: r.get(2)?, audience: r.get(3)?,
+                scope: r.get(4)?, epoch: r.get(5)?, verify_client_id: r.get(6)?,
+            }),
+        )?)
     }
     pub fn json(&self) -> Value {
-        json!({"public":self.public,"issuer":self.issuer,"client":self.client,"verify_client_id":self.verify_client_id,"audience":self.audience,"scope":self.scope,"imports":self.imports})
+        json!({"public":self.public,"issuer":self.issuer,"client":self.client,"verify_client_id":self.verify_client_id,"audience":self.audience,"scope":self.scope})
     }
 }
 

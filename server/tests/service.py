@@ -103,7 +103,7 @@ class Service(unittest.TestCase):
         self.start()
         self.addCleanup(self.stop)
         self.local="Local "+self.api("login",dict(password=self.password))["token"]
-        self.settings=dict(public=self.origin,listen=str(self.port),issuer=self.idp.url,client="client",audience="resource",scope="",imports=[])
+        self.settings=dict(public=self.origin,listen=str(self.port),issuer=self.idp.url,client="client",audience="resource",scope="")
         self.api("settings",self.settings,self.local)
     def start(self):
         env={**os.environ,"SSL_CERT_FILE":str(self.idp.ca),"NO_PROXY":"localhost,127.0.0.1","no_proxy":"localhost,127.0.0.1"}
@@ -226,9 +226,8 @@ class Service(unittest.TestCase):
 
     def test_https_ruleset_redirects(self):
         starts=[self.idp.url+"/rules/"+suffix for suffix in ("start","loop","http")]
-        self.api("settings",{**self.settings,"imports":starts},self.local)
         key=self.api("config-new",dict(note="redirects"),self.local)
-        for url,status in zip(starts+[self.idp.url+"/rules/data"],[200,400,400,400]):
+        for url,status in zip(starts+[self.idp.url+"/rules/data"],[200,400,400,200]):
             with self.subTest(url=url):
                 sr=f'ruleset remote = url("{url}")\noutbounds {{\nDirect\n}}\nroute {{\nRuleSet, remote, Reject\n*, Direct\n}}'
                 self.api("config-save",dict(id=key,sr=sr,base='{"outbounds":[{"type":"direct","tag":"Direct"}]}'),self.local)

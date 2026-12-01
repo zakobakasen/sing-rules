@@ -82,14 +82,9 @@ pub fn load(
     sing_box: &Path,
     cache: &Cache,
 ) -> Result<Vec<(Matcher, String)>> {
-    if let Some(urls) = &cache.allowed_urls {
-        ensure!(
-            matches!(source, Source::Url(url) if urls.contains(url)),
-            "import is not on the server URL allowlist"
-        );
-    }
     let url = match source {
         Source::File(path) => {
+            ensure!(!cache.hosted, "local file imports are disabled on the server");
             let path = directory.join(path);
             let bytes = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
             return decode(&bytes, &path.display().to_string(), sing_box);
@@ -110,7 +105,7 @@ pub fn load(
         }
     }
 
-    let mut response = web_agent(url, cache.allowed_urls.is_some())?
+    let mut response = web_agent(url, cache.hosted)?
         .get(url)
         .call()
         .with_context(|| format!("fetching {url}"))?;

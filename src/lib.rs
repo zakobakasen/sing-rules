@@ -18,14 +18,9 @@ pub struct Publication {
     pub files: BTreeMap<String, Vec<u8>>,
 }
 
-/// Compile untrusted uploads with an administrator-controlled list of import URLs.
-pub fn publish(
-    sr: &str,
-    base: &str,
-    public_url: &str,
-    imports: Vec<String>,
-) -> Result<Publication> {
-    let cache = cache::Cache::service(imports);
+/// Compile an uploaded routing table and publish its SRS files.
+pub fn publish(sr: &str, base: &str, public_url: &str) -> Result<Publication> {
+    let cache = cache::Cache::service();
     let table = parser::parse(sr, Path::new("upload.sr"), Path::new("sing-box"), &cache)?;
     let mut files = BTreeMap::new();
     let config = compiler::compile(
